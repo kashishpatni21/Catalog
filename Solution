@@ -1,0 +1,115 @@
+// Sample JSON input string (can replace with actual input)
+const jsonString = `
+{
+  "keys": {
+    "n": 4,
+    "k": 3
+  },
+  "1": {
+    "base": "10",
+    "value": "4"
+  },
+  "2": {
+    "base": "2",
+    "value": "111"
+  },
+  "3": {
+    "base": "10",
+    "value": "12"
+  },
+  "6": {
+    "base": "4",
+    "value": "213"
+  }
+}
+`;
+
+// Parse JSON
+const input = JSON.parse(jsonString);
+
+// Convert a string in any base to decimal integer
+function convertToDecimal(baseStr, valueStr) {
+  const base = parseInt(baseStr, 10);
+  return parseInt(valueStr, base);
+}
+
+// Extract roots converted to decimal
+function extractRoots(input) {
+  const roots = [];
+  const n = input.keys.n;
+  
+  for (let i = 1; i <= n + 10; i++) { // loop beyond n to capture all keys possibly
+    if (input[i]) {
+      const decimalRoot = convertToDecimal(input[i].base, input[i].value);
+      roots.push(decimalRoot);
+    }
+  }
+  return roots;
+}
+
+// Build Vandermonde matrix for polynomial solving
+function buildVandermonde(roots, degree) {
+  const matrix = [];
+  for (let root of roots) {
+    const row = [];
+    for (let power = degree; power >= 0; power--) {
+      row.push(Math.pow(root, power));
+    }
+    matrix.push(row);
+  }
+  return matrix;
+}
+
+// Solve linear system M * coeffs = 0 (coefficients) with constraint a_m = 1
+// We solve M' * c' = b where c' are the coefficients except leading one,
+// b = -column corresponding to leading coeff (last column of matrix)
+// This is simplified using least squares when over-determined or exactly determined
+
+function solveCoefficients(roots, degree) {
+  const math = require('mathjs'); // Using mathjs library for matrix algebra
+
+  const M = [];
+  const b = [];
+
+  for (let root of roots) {
+    const row = [];
+    for (let power = degree - 1; power >= 0; power--) {
+      row.push(Math.pow(root, power));
+    }
+    M.push(row);
+    b.push(-Math.pow(root, degree));
+  }
+
+  // Solve M * c = b for coefficients c (excluding leading coefficient)
+  const M_matrix = math.matrix(M);
+  const b_vector = math.matrix(b);
+
+  // Use mathjs solve function
+  const coeffs = math.lusolve(M_matrix, b_vector);
+
+  // Leading coefficient assumed 1
+  const result = [1];
+  for (let i = 0; i < coeffs.length; i++) {
+    result.push(coeffs[i][0]);
+  }
+
+  return result;
+}
+
+// Main function to run the process
+function main() {
+  const degree = input.keys.k - 1;
+  const roots = extractRoots(input);
+
+  // We need at least k roots to solve
+  if (roots.length < input.keys.k) {
+    console.log(`Not enough roots. Need at least ${input.keys.k}, found ${roots.length}`);
+    return;
+  }
+
+  const coeffs = solveCoefficients(roots.slice(0, input.keys.k), degree);
+  console.log("Polynomial coefficients (leading to constant term):");
+  console.log(coeffs);
+}
+
+main();
